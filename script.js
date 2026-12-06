@@ -3,10 +3,11 @@
 // ==========================================
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
 import { getAnalytics } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-analytics.js";
-import { getAuth, signInWithPopup, GoogleAuthProvider } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+// 💡 onAuthStateChanged を追加で読み込みます
+import { getAuth, signInWithPopup, GoogleAuthProvider, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
 import { getFirestore, doc, setDoc, getDoc } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
 
-// Firebaseの設定（ご自身のプロジェクト情報）
+// Firebaseの設定
 const firebaseConfig = {
   apiKey: "AIzaSyBgjM1MxVKlA69pB6ktQhapce5stfELpCA",
   authDomain: "memocho-test.firebaseapp.com",
@@ -31,11 +32,11 @@ const textarea = document.querySelector("#memo");
 const pushEffect = document.querySelector("#effect");
 const news = document.querySelector(".news span");
 const save = document.querySelector("#save");
-const loginBtn = document.querySelector("#login-btn"); // ログインボタン
+const loginBtn = document.querySelector("#login-btn");
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 let effect = 1;
-let currentUser = null; // ログイン中のユーザー情報を入れる変数
+let currentUser = null;
 
 // ==========================================
 // 3. 演出・アニメーション関係の処理
@@ -65,16 +66,46 @@ async function newsEffect(text){
 }
 
 // ==========================================
-// 4. 保存・読み込み・ログインの処理
+// 4. クラウド読み込み共通処理
+// ==========================================
+async function loadCloudMemo(user) {
+    try {
+        const docRef = doc(db, "memos", user.uid);
+        const docSnap = await getDoc(docRef);
+        if (docSnap.exists()) {
+            textarea.value = docSnap.data().content;
+            localStorage.setItem('savedMemo', docSnap.data().content);
+            newsEffect("クラウドからデータを読み込みました");
+        }
+    } catch (e) {
+        console.error("クラウド読み込みエラー:", e);
+    }
+}
+
+// ==========================================
+// 5. ログイン状態の自動監視・保存処理
 // ==========================================
 
-// ページを開いたときの処理（ローカルストレージまたはログイン状態の管理）
-window.addEventListener("DOMContentLoaded", () => {
-    // まずはローカルのデータをバックアップとして読み込んでおく
-    const savedText = localStorage.getItem('savedMemo');
-    if(savedText != null){
-        textarea.value = savedText;
-        newsEffect("データを読み込みしました");
+// 💡 ページを開いたときやログイン状態が変わったときに自動で動く処理
+onAuthStateChanged(auth, async (user) => {
+    if (user) {
+        // すでにログイン済みだった場合
+        currentUser = user;
+        if (loginBtn) {
+            loginBtn.textContent = `${user.displayName} でログイン中`;
+        }
+        await loadCloudMemo(user);
+    } else {
+        // 未ログインの場合のみ、ローカルストレージのバックアップを表示
+        currentUser = null;
+        if (loginBtn) {
+            loginBtn.textContent = "Googleでログイン";
+        }
+        const savedText = localStorage.getItem('savedMemo');
+        if (savedText != null) {
+            textarea.value = savedText;
+            newsEffect("ローカルデータを読み込みました");
+        }
     }
 });
 
@@ -82,23 +113,9 @@ window.addEventListener("DOMContentLoaded", () => {
 if (loginBtn) {
     loginBtn.addEventListener("click", () => {
         signInWithPopup(auth, provider)
-            .then(async (result) => {
-                currentUser = result.user; // ログインユーザーを保持
-                newsEffect(`ようこそ、${currentUser.displayName}さん！`);
-
-                // ログイン成功したら、クラウド（Firestore）からその人のメモを自動読み込みする
-                try {
-                    const docRef = doc(db, "memos", currentUser.uid);
-                    const docSnap = await getDoc(docRef);
-                    if (docSnap.exists()) {
-                        textarea.value = docSnap.data().content;
-                        // ついでにローカルストレージ側も最新に更新しておく
-                        localStorage.setItem('savedMemo', docSnap.data().content);
-                        newsEffect("クラウドからデータを読み込みました");
-                    }
-                } catch (e) {
-                    console.error("クラウド読み込みエラー:", e);
-                }
+            .then((result) => {
+                // 成功時のデータ読み込みは上の onAuthStateChanged が自動でやってくれます！
+                newsEffect(`ようこそ、${result.user.displayName}さん！`);
             })
             .catch((error) => {
                 console.error("ログインエラー:", error);
@@ -107,15 +124,15 @@ if (loginBtn) {
     });
 }
 
-// 保存ボタンを押したときの処理（ローカル ＆ クラウド保存）
+// 保存ボタンを押したときの処理
 save.addEventListener("click", async () => {
     const memoInput = textarea.value;
 
-    // ① まず今まで通りローカルストレージに保存
+    // ① ローカルストレージに保存
     localStorage.setItem('savedMemo', memoInput);
     newsEffect("保存しました");
 
-    // ② もしGoogleログインしていれば、ネット上のデータベース（クラウド）にも保存する！
+    // ② ログインしていればクラウドにも保存
     if (currentUser) {
         try {
             await setDoc(doc(db, "memos", currentUser.uid), {

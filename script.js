@@ -35,7 +35,7 @@ const save = document.querySelector("#save");
 const loginBtn = document.querySelector("#login-btn");
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-let effect = 1;
+let effect = 0;
 let currentUser = null;
 
 // ==========================================

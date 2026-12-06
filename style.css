@@ -1,0 +1,53 @@
+body {
+  font-family: "M PLUS U", sans-serif;
+  font-optical-sizing: auto;
+  margin: 0;
+}
+
+textarea{
+    border: none;
+    outline: none;
+    resize: none;
+    border: 3px solid black;
+    border-bottom: 12px solid black;
+    margin-top: 0 ;
+    width: 90%;
+}
+
+.memocontainer ,  h1 , .buttoncontainer{
+    text-align: center;
+}
+
+.push{
+    border: 3px solid black;
+    border-bottom: 5px solid black;
+    margin-top: 7px;
+}
+
+button{
+    margin-top: 20px;
+    background-color: #ff9f9f;
+    border: none;
+    padding: 5px;
+    border-radius: 5px;
+}
+
+.news{
+    position: absolute;
+    left: 0;
+    top: 0;
+}
+
+
+.move{
+    animation: news 0.5s ease-in forwards;
+}
+
+@keyframes news{
+    0%{
+        opacity: 1;
+    }
+    100%{
+        opacity: 0;
+    }
+}
